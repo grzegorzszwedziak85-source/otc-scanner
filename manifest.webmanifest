@@ -1,0 +1,10 @@
+{
+  "name": "OTC Scanner",
+  "short_name": "OTC Scanner",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#071421",
+  "theme_color": "#071421",
+  "description": "Analizator Pocket Option OTC na interwale 3 minuty",
+  "icons": []
+}
