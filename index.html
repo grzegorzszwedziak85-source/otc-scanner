@@ -32,9 +32,10 @@ footer{text-align:center;padding:12px;color:#829caf;font-size:11px}
 <header><div class="brand">OTC <span>SCANNER</span></div><div class="status"><i class="dot" id="dot"></i><span id="status">Łączenie…</span></div></header>
 <main>
 <section class="card">
- <div class="row"><div><h1>Analizator Pocket Option OTC</h1><div class="muted small">Automatyczny odczyt notowań • interwał 3 min</div></div><span class="tag">M3</span></div>
- <div class="controls"><select id="pair" aria-label="Para OTC"><option value="">Ładowanie par…</option></select><button class="primary" id="scan">SKANUJ</button></div>
- <div class="row" style="margin-top:12px"><span class="muted small">Odświeżanie co 15 sekund</span><span class="tag" id="lastUpdate">Brak danych</span></div>
+ div class="row"><div><h1>Analizator Pocket Option OTC</h1><div class="muted small">Analiza notowań • wybierz interwał i wygaśnięcie</div></div><span class="tag" id="timeframeTag">M3</span></div>
+<div class="controls"><select id="pair" aria-label="Para OTC"><option value="">Ładowanie par…</option></select><button class="primary" id="scan">SKANUJ</button></div>
+<div class="controls"><select id="timeframe" aria-label="Interwał analizy"><option value="1m">M1</option><option value="3m" selected>M3</option><option value="5m">M5</option><option value="15m">M15</option><option value="30m">M30</option><option value="1h">H1</option></select><select id="expiry" aria-label="Czas wygaśnięcia"><option value="1">Wygaśnięcie: 1 min</option><option value="2">Wygaśnięcie: 2 min</option><option value="3" selected>Wygaśnięcie: 3 min</option><option value="5">Wygaśnięcie: 5 min</option><option value="10">Wygaśnięcie: 10 min</option><option value="15">Wygaśnięcie: 15 min</option></select></div>
+<div class="row" style="margin-top:12px"><span class="muted small">Odświeżanie co 15 sekund</span><span class="tag" id="lastUpdate">Brak danych</span></div>
 </section>
 <section class="card">
  <div class="row"><h2>WYNIK ANALIZY</h2><span class="tag" id="confidence">— / 100</span></div>
