@@ -1,73 +1,86 @@
 <!doctype html>
 <html lang="pl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#071421">
-<meta name="description" content="OTC Scanner — analiza rynku OTC na interwale 3 minuty">
-<link rel="manifest" href="manifest.webmanifest">
-<title>OTC Scanner</title>
-<style>
-:root{color-scheme:dark;--bg:#071421;--panel:#102438;--panel2:#17334a;--line:#24465f;--muted:#9bb2c4;--text:#eef7ff;--teal:#2bd6bd;--red:#ff6e79;--green:#32d6a0;--yellow:#ffcc70}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#071421,#0b1c2b 60%,#071421);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
-header{padding:18px 16px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#071421ed;backdrop-filter:blur(12px);z-index:3;border-bottom:1px solid #17334a}
-.brand{font-weight:850;letter-spacing:.08em;font-size:18px}.brand span{color:var(--teal)}.status{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px}.dot{width:8px;height:8px;border-radius:50%;background:#73899a}.dot.ok{background:var(--green);box-shadow:0 0 10px #32d6a088}
-main{max-width:760px;margin:auto;padding:14px 14px 32px}.card{background:linear-gradient(145deg,#102438,#0e2031);border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:13px;box-shadow:0 10px 30px #0002}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.muted{color:var(--muted)}.small{font-size:12px}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 9px;color:#b9d1e3;font-size:11px}
-h1{font-size:20px;margin:0 0 3px}h2{font-size:14px;margin:0 0 12px;color:#c9d9e6}
-select,button,input{font:inherit;color:var(--text);background:#17334a;border:1px solid #31546c;border-radius:12px;padding:11px}
-select{min-width:0;flex:1}button{cursor:pointer;font-weight:750}button.primary{background:linear-gradient(100deg,#22bfae,#38dfc5);border:0;color:#04201e;min-width:116px}button:disabled{opacity:.5}
-.controls{display:flex;gap:8px;margin-top:12px}.signal{padding:17px;border-radius:15px;background:#0b1d2b;border:1px solid var(--line);margin-top:12px}
-.signalWord{font-size:35px;font-weight:900;letter-spacing:.02em;line-height:1.15}.buy{color:var(--green)}.sell{color:var(--red)}.wait{color:var(--yellow)}
-.meter{height:9px;background:#27465c;border-radius:9px;overflow:hidden;margin:10px 0 5px}.meter>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffbf69,#2bd6bd);border-radius:9px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}.metric{background:#142d42;border-radius:12px;padding:11px}.metric b{display:block;font-size:17px;margin-top:4px}
-canvas{width:100%;height:220px;display:block;background:#0a1a28;border-radius:12px}
-.note{font-size:12px;line-height:1.5;color:var(--muted)}.history{display:flex;flex-direction:column;gap:7px}.hist{display:flex;justify-content:space-between;gap:10px;padding:9px 10px;background:#142d42;border-radius:10px;font-size:12px}
-.warning{border-left:3px solid var(--yellow);padding:9px 11px;background:#332b1c66;border-radius:7px;color:#f4d8a4;font-size:12px;line-height:1.45}
-footer{text-align:center;padding:12px;color:#829caf;font-size:11px}
-@media(min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.signalWord{font-size:42px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Analizator Pocket Option OTC</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--card:#151f30;--muted:#9aabc2;--line:#29384e;--text:#edf3fb;--green:#23c483;--red:#ff647c;--yellow:#f4c45e}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:16px}
+    main{max-width:900px;margin:auto}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+    h1{font-size:21px;margin:0 0 6px}h2{font-size:16px;margin:0 0 12px}.muted,.small{color:var(--muted)}.small{font-size:12px}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{flex:1 1 150px}label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
+    select,button,input[type=file]{width:100%;border-radius:10px;border:1px solid var(--line);padding:12px;background:#0e1726;color:var(--text);font:inherit}
+    button{background:#2866d7;border:0;font-weight:700;cursor:pointer}.row button{flex:1 1 130px}
+    .status{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);font-size:13px}.dot{width:9px;height:9px;border-radius:50%;background:var(--yellow)}
+    .signal{font-size:30px;font-weight:800;margin:8px 0}.signal.up{color:var(--green)}.signal.down{color:var(--red)}.signal.wait{color:var(--yellow)}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat{background:#0e1726;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{display:block;font-size:18px;margin-top:5px}
+    canvas{width:100%;height:230px;background:#0e1726;border:1px solid var(--line);border-radius:12px;display:block}
+    .history{max-height:230px;overflow:auto}.history-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+    #imagePreview{height:auto;max-height:420px;object-fit:contain;margin-top:12px}
+    @media(max-width:520px){body{padding:10px}.stats{grid-template-columns:1fr 1fr}.signal{font-size:25px}}
+  </style>
 </head>
 <body>
-<header><div class="brand">OTC <span>SCANNER</span></div><div class="status"><i class="dot" id="dot"></i><span id="status">Łączenie…</span></div></header>
 <main>
-<section class="card">
- div class="row"><div><h1>Analizator Pocket Option OTC</h1><div class="muted small">Analiza notowań • wybierz interwał i wygaśnięcie</div></div><span class="tag" id="timeframeTag">M3</span></div>
-<div class="controls"><select id="pair" aria-label="Para OTC"><option value="">Ładowanie par…</option></select><button class="primary" id="scan">SKANUJ</button></div>
-<div class="controls"><select id="timeframe" aria-label="Interwał analizy"><option value="1m">M1</option><option value="3m" selected>M3</option><option value="5m">M5</option><option value="15m">M15</option><option value="30m">M30</option><option value="1h">H1</option></select><select id="expiry" aria-label="Czas wygaśnięcia"><option value="1">Wygaśnięcie: 1 min</option><option value="2">Wygaśnięcie: 2 min</option><option value="3" selected>Wygaśnięcie: 3 min</option><option value="5">Wygaśnięcie: 5 min</option><option value="10">Wygaśnięcie: 10 min</option><option value="15">Wygaśnięcie: 15 min</option></select></div>
-<div class="row" style="margin-top:12px"><span class="muted small">Odświeżanie co 15 sekund</span><span class="tag" id="lastUpdate">Brak danych</span></div>
-</section>
-<section class="card">
- <div class="row"><h2>WYNIK ANALIZY</h2><span class="tag" id="confidence">— / 100</span></div>
- <div class="signal">
-  <div class="muted small" id="signalCaption">Oczekiwanie na dane</div>
-  <div class="signalWord wait" id="signal">BRAK SYGNAŁU</div>
-  <div class="muted small" id="reason">Pobierz notowania, aby rozpocząć analizę.</div>
-  <div class="meter"><i id="strength"></i></div>
-  <div class="row small"><span class="muted">Siła zgodności wskaźników</span><b id="strengthText">—</b></div>
- </div>
- <div class="grid">
-  <div class="metric"><span class="muted small">EMA 9 / 21</span><b id="ema">—</b></div>
-  <div class="metric"><span class="muted small">RSI 14</span><b id="rsi">—</b></div>
-  <div class="metric"><span class="muted small">MACD</span><b id="macd">—</b></div>
-  <div class="metric"><span class="muted small">Świeca M3</span><b id="candle">—</b></div>
- </div>
-</section>
-<section class="card">
- <div class="row"><h2>WYKRES ŚWIECOWY M3</h2><span class="muted small" id="price">—</span></div>
- <canvas id="chart" width="700" height="250"></canvas>
- <p class="note">Wykres budowany z trzech kolejnych świec 1-minutowych. Niepełne bloki są pomijane.</p>
-</section>
-<section class="card">
- <div class="row"><h2>OSTATNIE ANALIZY</h2><button id="clear" class="tag">WYCZYŚĆ</button></div>
- <div class="history" id="history"><div class="muted small">Brak zapisanych analiz.</div></div>
-</section>
-<section class="card">
- <h2>WAŻNE — ŹRÓDŁO DANYCH I RYZYKO</h2>
- <div class="warning">Aplikacja pobiera dane z niezależnego dostawcy OTCFeed, a nie bezpośrednio z oficjalnego API Pocket Option (takie API nie jest publicznie udokumentowane). Zgodność notowań trzeba porównać z wykresem brokera. Sygnały są wyłącznie wynikiem reguł technicznych, nie prognozą ani gwarancją zysku. Aplikacja nie loguje się do Pocket Option i nie zawiera funkcji składania zleceń.</div>
- <p class="note">Wersja testowa może korzystać z limitowanego dostępu bez klucza API. Dostawca może zmienić limity lub dostępność. Nie wpisuj tu hasła ani kodu sesji Pocket Option.</p>
-</section>
-<footer>OTC Scanner • wersja testowa 0.1 • narzędzie badawcze</footer>
+  <section class="card">
+    <h1>Analizator Pocket Option OTC</h1>
+    <p class="muted">Analiza danych świecowych — bez logowania i bez składania zleceń.</p>
+    <div class="row">
+      <div class="field"><label for="pair">Para OTC</label><select id="pair"><option value="">Ładowanie par…</option></select></div>
+      <div class="field"><label for="timeframe">Interwał analizy</label><select id="timeframe"><option value="1m">M1</option><option value="3m">M3</option><option value="5m">M5</option><option value="15m">M15</option><option value="30m">M30</option><option value="1h">H1</option></select></div>
+      <div class="field"><label for="expiry">Wygaśnięcie</label><select id="expiry"><option value="1">1 minuta</option><option value="2">2 minuty</option><option value="3">3 minuty</option><option value="5" selected>5 minut</option><option value="10">10 minut</option><option value="15">15 minut</option></select></div>
+      <button id="scan" type="button">Analizuj teraz</button>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Łączenie ze źródłem danych…</span></div>
+  </section>
+  <section class="card">
+    <div class="row" style="justify-content:space-between;align-items:center"><h2>Wynik analizy</h2><span class="small" id="timeframeTag">—</span></div>
+    <div class="signal wait" id="signal">OCZEKIWANIE</div>
+    <div id="signalCaption" class="muted">Wybierz parę i uruchom analizę.</div>
+    <p id="reason" class="small">Sygnał pojawi się po pobraniu wystarczającej liczby zamkniętych świec.</p>
+    <div class="stats">
+      <div class="stat"><span class="small">Zgodność wskaźników</span><b id="confidence">—</b></div>
+      <div class="stat"><span class="small">Siła sygnału</span><b id="strength">—</b><span id="strengthText" class="small">—</span></div>
+      <div class="stat"><span class="small">Ostatnia cena</span><b id="price">—</b></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Wykres zamkniętych świec</h2><canvas id="chart" width="900" height="250"></canvas>
+    <p class="small" id="lastUpdate">Brak danych</p>
+  </section>
+  <section class="card">
+    <h2>Wskaźniki</h2>
+    <div class="stats">
+      <div class="stat"><span class="small">EMA 9 / EMA 21</span><b id="ema">—</b></div>
+      <div class="stat"><span class="small">RSI 14</span><b id="rsi">—</b></div>
+      <div class="stat"><span class="small">MACD</span><b id="macd">—</b></div>
+    </div>
+    <p class="small" id="candle">Świeca: —</p>
+  </section>
+
+  <section class="card">
+    <h2>Analiza ze zdjęcia</h2>
+    <p class="small">Wybierz zrzut ekranu wykresu Pocket Option. Obraz jest analizowany lokalnie w tej przeglądarce — nie jest wysyłany do API.</p>
+    <div class="row">
+      <div class="field"><label for="chartImage">Zrzut ekranu wykresu</label><input id="chartImage" type="file" accept="image/*"></div>
+      <div class="field"><label for="imageExpiry">Prognozowany czas</label><select id="imageExpiry"><option value="1">1 minuta</option><option value="2">2 minuty</option><option value="3">3 minuty</option><option value="5" selected>5 minut</option></select></div>
+      <button id="analyzeImage" type="button">Analizuj zdjęcie</button>
+    </div>
+    <img id="imagePreview" alt="Podgląd wybranego zrzutu ekranu" hidden>
+    <div class="signal wait" id="imageSignal">OCZEKIWANIE</div>
+    <p id="imageReason" class="small">Najpierw wybierz zrzut ekranu z widocznymi świecami.</p>
+    <p id="imageDetails" class="small">Wykryte świece: —</p>
+    <p class="small">To eksperymentalna analiza obrazu, a nie przewidywanie pewnego wyniku. Jeśli świece są nieczytelne lub wykres ma nietypowe kolory, skaner zwróci „BRAK ANALIZY”.</p>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between;align-items:center"><h2>Historia analiz</h2><button id="clear" type="button" style="max-width:150px;background:#34445c">Wyczyść historię</button></div>
+    <div id="history" class="history"><p class="small">Brak zapisanych analiz.</p></div>
+  </section>
+  <p class="small">OTC Scanner • wersja testowa 0.3. Sygnały są wyłącznie analizą danych historycznych i nie gwarantują wyniku.</p>
 </main>
 <script src="app.js"></script>
-</body></html>
+</body>
+</html>
