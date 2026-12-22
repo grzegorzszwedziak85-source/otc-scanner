@@ -410,31 +410,56 @@
   }
 
   function analyzeCanvas(canvas, context, expiry) {
-    const candles = findColoredCandleGroups(context, canvas.width, canvas.height);
-    if (!candles || candles.length < 4) {
-      return { signal: 'BRAK ANALIZY', reason: 'Nie udało się rozpoznać co najmniej 4 świec o czytelnych kształtach.',
-        details: `Wykryto ${candles ? candles.length : 0} możliwych świec. Powiększ obszar wykresu i usuń zasłaniające go elementy.` };
-    }
-    const recent = candles.slice(-8);
-    const up = recent.filter(c => c.direction === 'UP');
-    const down = recent.filter(c => c.direction === 'DOWN');
-    const upCount = up.length, downCount = down.length;
-    const avgUp = upCount ? up.reduce((n, c) => n + c.height, 0) / upCount : 0;
-    const avgDown = downCount ? down.reduce((n, c) => n + c.height, 0) / downCount : 0;
-    const bodyBias = avgUp + avgDown ? (avgUp - avgDown) / (avgUp + avgDown) : 0;
-    let run = 1;
-    for (let i = recent.length - 1; i > 0 && recent[i].direction === recent[i - 1].direction; i--) run++;
-    let signal = 'CZEKAJ';
-    let reason = 'Ostatnie świece nie pokazują wystarczająco spójnego kierunku.';
-    if (upCount >= 6 && bodyBias > 0.12 && run >= 2) {
-      signal = 'W GÓRĘ'; reason = 'Przewaga zielonych świec, większa średnia wysokość ich obszarów i co najmniej 2 świece w tym samym kierunku.';
-    } else if (downCount >= 6 && bodyBias < -0.12 && run >= 2) {
-      signal = 'W DÓŁ'; reason = 'Przewaga czerwonych świec, większa średnia wysokość ich obszarów i co najmniej 2 świece w tym samym kierunku.';
-    }
-    const pct = Math.round(Math.max(upCount, downCount) / recent.length * 100);
-    return { signal, reason,
-      details: `Horyzont: ${expiry} min. Rozpoznane świece: ${candles.length}; ostatnie ${recent.length}: ${upCount} zielonych i ${downCount} czerwonych. Przewaga kolorów: ${pct}%. Ostatnia seria: ${run}. Analiza kształtu jest przybliżona — wysokość kolorowego obszaru nie zawsze odpowiada korpusowi świecy.` };
+  const candles = findColoredCandleGroups(
+    context, canvas.width, canvas.height
+  );
+
+  if (!candles || candles.length < 6) {
+    return {
+      signal: 'BRAK ANALIZY',
+      reason: 'Za mało wyraźnie rozpoznanych świec.',
+      details: `Wykryto ${candles ? candles.length : 0} możliwych świec. Potrzeba minimum 6.`
+    };
   }
+
+  const recent = candles.slice(-10);
+  const upCount = recent.filter(c => c.direction === 'UP').length;
+  const downCount = recent.filter(c => c.direction === 'DOWN').length;
+
+  let run = 1;
+  for (let i = recent.length - 1; i > 0; i--) {
+    if (recent[i].direction !== recent[i - 1].direction) break;
+    run++;
+  }
+
+  const lastDirection = recent[recent.length - 1].direction;
+  const majority = Math.max(upCount, downCount);
+  const required = Math.ceil(recent.length * 0.7);
+  const agreement = Math.round(majority / recent.length * 100);
+
+  let signal = 'CZEKAJ';
+  let reason = 'Kolory ostatnich świec nie wskazują wystarczająco wyraźnej przewagi.';
+
+  if (upCount >= required && lastDirection === 'UP' && run >= 2) {
+    signal = 'W GÓRĘ';
+    reason = 'Widoczna przewaga zielonych świec i seria wzrostowa.';
+  } else if (downCount >= required && lastDirection === 'DOWN' && run >= 2) {
+    signal = 'W DÓŁ';
+    reason = 'Widoczna przewaga czerwonych świec i seria spadkowa.';
+  }
+
+  return {
+    signal,
+    reason,
+    details:
+      `Horyzont: ${expiry} min. ` +
+      `Rozpoznane świece: ${candles.length}. ` +
+      `Ostatnie ${recent.length}: ${upCount} zielonych, ${downCount} czerwonych. ` +
+      `Zgodność kolorów: ${agreement}%. ` +
+      `Ostatnia seria: ${run}. ` +
+      `Jest to analiza kolorów obrazu, nie rzeczywistych danych cenowych.`
+  };
+}
 
   async function analyzeImage() {
     const file = $('chartImage')?.files?.[0] || selectedImage;
