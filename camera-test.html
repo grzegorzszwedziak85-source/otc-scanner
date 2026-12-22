@@ -542,7 +542,7 @@
       canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
       const context = canvas.getContext('2d', { willReadFrequently: true });
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const result = analyzeCanvas(canvas, context, Number($('imageExpiry')?.value || 1));
+      const result = analyzeCanvas(canvas, context, Number($('cameraExpiry')?.value || 3));
       imageStatus(result.signal, `APARAT NA ŻYWO: ${result.reason}`, result.details);
       if ($('cameraStatus')) $('cameraStatus').textContent = `Ostatnia ocena: ${new Date().toLocaleTimeString()}. Wynik jest eksperymentalny.`;
     } catch (error) {
