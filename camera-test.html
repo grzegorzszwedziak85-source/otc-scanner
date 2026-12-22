@@ -115,6 +115,7 @@
   let cameraStream = null;
   let cameraTimer = null;
   let cameraBusy = false;
+  let cameraSignalHistory = [];
   let history = [];
 
   function setStatus(message, ok = false) {
@@ -542,7 +543,27 @@
       canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
       const context = canvas.getContext('2d', { willReadFrequently: true });
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const result = analyzeCanvas(canvas, context, Number($('cameraExpiry')?.value || 3));
+      const result = analyzeCanvas(canvas, context, Number($('cameraExpiry')?.value || 3));     
+      if (result.signal === 'BRAK ANALIZY') {
+        cameraSignalHistory = [];
+      } else {
+        cameraSignalHistory.push(result.signal);
+        cameraSignalHistory = cameraSignalHistory.slice(-3);
+
+        const up = cameraSignalHistory.filter(s => s === 'W GÓRĘ').length;
+        const down = cameraSignalHistory.filter(s => s === 'W DÓŁ').length;
+
+        if (up >= 2) {
+          result.signal = 'W GÓRĘ';
+          result.reason = 'Co najmniej 2 z 3 ostatnich odczytów wskazują wzrost.';
+        } else if (down >= 2) {
+          result.signal = 'W DÓŁ';
+          result.reason = 'Co najmniej 2 z 3 ostatnich odczytów wskazują spadek.';
+        } else {
+          result.signal = 'CZEKAJ';
+          result.reason = 'Sygnał nie jest jeszcze wystarczająco stabilny. Oczekiwanie na kolejne odczyty.';
+        }
+      }
       imageStatus(result.signal, `APARAT NA ŻYWO: ${result.reason}`, result.details);
       if ($('cameraStatus')) $('cameraStatus').textContent = `Ostatnia ocena: ${new Date().toLocaleTimeString()}. Wynik jest eksperymentalny.`;
     } catch (error) {
