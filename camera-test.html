@@ -380,6 +380,8 @@
   // To nadal analiza obrazu, nie odczyt danych cenowych z wykresu.
 
 // Rozpoznawanie świec na obrazie wykresu.
+
+  // Wykrywanie osobnych korpusów świec na obrazie wykresu.
 function findColoredCandleGroups(context, width, height) {
   const pixels = context.getImageData(0, 0, width, height).data;
 
@@ -388,83 +390,118 @@ function findColoredCandleGroups(context, width, height) {
   const yStart = Math.floor(height * 0.10);
   const yEnd = Math.floor(height * 0.88);
 
-  const columns = [];
+  const segments = [];
 
+  // Wyszukiwanie pionowych odcinków jednego koloru w każdej kolumnie.
   for (let x = xStart; x < xEnd; x++) {
-    let greenCount = 0;
-    let redCount = 0;
-    let minY = height;
-    let maxY = 0;
+    let current = null;
 
-    for (let y = yStart; y < yEnd; y++) {
-      const i = (y * width + x) * 4;
-      const r = pixels[i];
-      const g = pixels[i + 1];
-      const b = pixels[i + 2];
+    for (let y = yStart; y <= yEnd; y++) {
+      let direction = null;
 
-      const green = g > 85 && g > r * 1.18 && g > b * 1.10;
-      const red = r > 85 && r > g * 1.18 && r > b * 1.12;
+      if (y < yEnd) {
+        const i = (y * width + x) * 4;
+        const r = pixels[i];
+        const g = pixels[i + 1];
+        const b = pixels[i + 2];
 
-      if (green || red) {
-        if (green) greenCount++;
-        else redCount++;
+        if (g > 85 && g > r * 1.18 && g > b * 1.10) {
+          direction = 'UP';
+        } else if (r > 85 && r > g * 1.18 && r > b * 1.12) {
+          direction = 'DOWN';
+        }
+      }
 
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
+      if (direction !== (current && current.direction)) {
+        if (current && current.height >= 2) {
+          segments.push(current);
+        }
+
+        current = direction
+          ? { x, y, height: 1, direction }
+          : null;
+      } else if (current) {
+        current.height++;
       }
     }
 
-    const total = greenCount + redCount;
-
-    if (total >= 2) {
-      columns.push({ x, greenCount, redCount, minY, maxY, total });
+    if (current && current.height >= 2) {
+      segments.push(current);
     }
   }
 
-  const candles = [];
-  let group = [];
+  // Łączenie odcinków w osobne korpusy świec.
+  const groups = [];
 
-  function finishGroup() {
-    if (!group.length) return;
+  for (const segment of segments) {
+    let bestGroup = null;
+    let bestDistance = Infinity;
 
-    const green = group.reduce((sum, c) => sum + c.greenCount, 0);
-    const red = group.reduce((sum, c) => sum + c.redCount, 0);
-    const total = green + red;
+    for (const group of groups) {
+      if (group.direction !== segment.direction) continue;
 
-    const minX = group[0].x;
-    const maxX = group[group.length - 1].x;
-    const minY = Math.min(...group.map(c => c.minY));
-    const maxY = Math.max(...group.map(c => c.maxY));
+      const xGap = segment.x - group.maxX;
 
-    if (total >= 4) {
-      candles.push({
-        x: (minX + maxX) / 2,
-        y: minY,
-        width: maxX - minX + 1,
-        height: maxY - minY + 1,
-        direction: green >= red ? 'UP' : 'DOWN',
-        pixels: total
+      if (xGap < 1 || xGap > 2) continue;
+
+      const overlap =
+        Math.min(group.maxY, segment.y + segment.height - 1) -
+        Math.max(group.minY, segment.y) + 1;
+
+      const distance = Math.max(
+        0,
+        group.minY - (segment.y + segment.height - 1),
+        segment.y - group.maxY
+      );
+
+      if (overlap > 0 || distance <= 2) {
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestGroup = group;
+        }
+      }
+    }
+
+    if (bestGroup) {
+      bestGroup.maxX = segment.x;
+      bestGroup.minY = Math.min(bestGroup.minY, segment.y);
+      bestGroup.maxY = Math.max(
+        bestGroup.maxY,
+        segment.y + segment.height - 1
+      );
+      bestGroup.pixels += segment.height;
+      bestGroup.columns.add(segment.x);
+    } else {
+      groups.push({
+        minX: segment.x,
+        maxX: segment.x,
+        minY: segment.y,
+        maxY: segment.y + segment.height - 1,
+        direction: segment.direction,
+        pixels: segment.height,
+        columns: new Set([segment.x])
       });
     }
-
-    group = [];
   }
 
-  for (const column of columns) {
-    if (group.length && column.x - group[group.length - 1].x > 3) {
-      finishGroup();
-    }
-
-    group.push(column);
-  }
-
-  finishGroup();
-
-  return candles.sort((a, b) => a.x - b.x);
+  // Odrzucenie drobnych zakłóceń i utworzenie listy świec.
+  return groups
+    .filter(group =>
+      group.pixels >= 4 &&
+      group.columns.size >= 1 &&
+      group.maxX - group.minX + 1 <= Math.max(20, width * 0.08) &&
+      group.maxY - group.minY + 1 <= height * 0.45
+    )
+    .map(group => ({
+      x: (group.minX + group.maxX) / 2,
+      y: group.minY,
+      width: group.maxX - group.minX + 1,
+      height: group.maxY - group.minY + 1,
+      direction: group.direction,
+      pixels: group.pixels
+    }))
+    .sort((a, b) => a.x - b.x);
 }
-
-
-
 
   function analyzeCanvas(canvas, context, expiry) {
   const candles = findColoredCandleGroups(
