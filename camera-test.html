@@ -19,6 +19,16 @@
     canvas{width:100%;height:230px;background:#0e1726;border:1px solid var(--line);border-radius:12px;display:block}
     .history{max-height:230px;overflow:auto}.history-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
     [hidden]{display:none!important}#imagePreview{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;margin-top:12px;border-radius:10px}#cameraPreview{display:block;width:100%;max-height:420px;background:#050a12;border:1px solid var(--line);border-radius:12px;margin-top:12px}button.secondary{background:#34445c}
+   #cameraOverlay{
+  display:block;
+  width:100%;
+  height:auto;
+  max-height:420px;
+  background:#050a12;
+  border:1px solid var(--line);
+  border-radius:12px;
+  margin-top:12px;
+} 
     @media(max-width:520px){body{padding:10px}.stats{grid-template-columns:1fr 1fr}.signal{font-size:25px}}
   </style>
 </head>
@@ -89,6 +99,7 @@
   <button id="stopCamera" class="secondary" type="button" disabled>Zatrzymaj aparat</button>
 </div>
   <video id="cameraPreview" autoplay playsinline muted hidden></video>
+      <canvas id="cameraOverlay" hidden></canvas>
 <p id="cameraStatus" class="small">Aparat jest wyłączony.</p>
     <div class="signal wait" id="imageSignal">OCZEKIWANIE</div>
     <p id="imageReason" class="small">Najpierw wybierz zrzut ekranu z widocznymi świecami.</p>
@@ -368,6 +379,7 @@
   // Rozpoznawanie świec: osobne grupowanie zielonych i czerwonych pionowych korpusów.
   // To nadal analiza obrazu, nie odczyt danych cenowych z wykresu.
 
+// Rozpoznawanie świec na obrazie wykresu.
 function findColoredCandleGroups(context, width, height) {
   const pixels = context.getImageData(0, 0, width, height).data;
 
@@ -378,7 +390,6 @@ function findColoredCandleGroups(context, width, height) {
 
   const columns = [];
 
-  // Sprawdzanie kolorowych pikseli w każdej kolumnie.
   for (let x = xStart; x < xEnd; x++) {
     let greenCount = 0;
     let redCount = 0;
@@ -406,19 +417,10 @@ function findColoredCandleGroups(context, width, height) {
     const total = greenCount + redCount;
 
     if (total >= 2) {
-      columns.push({
-        x,
-        direction: greenCount >= redCount ? 'UP' : 'DOWN',
-        greenCount,
-        redCount,
-        minY,
-        maxY,
-        total
-      });
+      columns.push({ x, greenCount, redCount, minY, maxY, total });
     }
   }
 
-  // Łączenie sąsiednich kolumn należących do jednej świecy.
   const candles = [];
   let group = [];
 
@@ -437,6 +439,7 @@ function findColoredCandleGroups(context, width, height) {
     if (total >= 4) {
       candles.push({
         x: (minX + maxX) / 2,
+        y: minY,
         width: maxX - minX + 1,
         height: maxY - minY + 1,
         direction: green >= red ? 'UP' : 'DOWN',
@@ -448,10 +451,7 @@ function findColoredCandleGroups(context, width, height) {
   }
 
   for (const column of columns) {
-    if (
-      group.length &&
-      column.x - group[group.length - 1].x > 3
-    ) {
+    if (group.length && column.x - group[group.length - 1].x > 3) {
       finishGroup();
     }
 
@@ -462,6 +462,7 @@ function findColoredCandleGroups(context, width, height) {
 
   return candles.sort((a, b) => a.x - b.x);
 }
+
 
 
 
@@ -576,45 +577,100 @@ function findColoredCandleGroups(context, width, height) {
   }
 
   function runCameraAnalysis() {
-    const video = $('cameraPreview');
-    if (!video || video.readyState < 2 || cameraBusy) return;
-    cameraBusy = true;
-    try {
-      const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 1200 / video.videoWidth);
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const result = analyzeCanvas(canvas, context, Number($('cameraExpiry')?.value || 3));     
-      if (result.signal === 'BRAK ANALIZY') {
-        cameraSignalHistory = [];
-      } else {
-        cameraSignalHistory.push(result.signal);
-        cameraSignalHistory = cameraSignalHistory.slice(-3);
+  const video = $('cameraPreview');
+  if (!video || video.readyState < 2 || cameraBusy) return;
 
-        const up = cameraSignalHistory.filter(s => s === 'W GÓRĘ').length;
-        const down = cameraSignalHistory.filter(s => s === 'W DÓŁ').length;
+  cameraBusy = true;
 
-        if (up >= 2) {
-          result.signal = 'W GÓRĘ';
-          result.reason = 'Co najmniej 2 z 3 ostatnich odczytów wskazują wzrost.';
-        } else if (down >= 2) {
-          result.signal = 'W DÓŁ';
-          result.reason = 'Co najmniej 2 z 3 ostatnich odczytów wskazują spadek.';
-        } else {
-          result.signal = 'CZEKAJ';
-          result.reason = 'Sygnał nie jest jeszcze wystarczająco stabilny. Oczekiwanie na kolejne odczyty.';
-        }
-      }
-      imageStatus(result.signal, `APARAT NA ŻYWO: ${result.reason}`, result.details);
-      if ($('cameraStatus')) $('cameraStatus').textContent = `Ostatnia ocena: ${new Date().toLocaleTimeString()}. Wynik jest eksperymentalny.`;
-    } catch (error) {
-      if ($('cameraStatus')) $('cameraStatus').textContent = `Błąd odczytu obrazu: ${error.message}`;
-    } finally {
-      cameraBusy = false;
+  try {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1200 / video.videoWidth);
+
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const result = analyzeCanvas(
+      canvas,
+      context,
+      Number($('cameraExpiry')?.value || 3)
+    );
+
+    // Rysowanie ramek wokół rozpoznanych świec.
+    const candles = findColoredCandleGroups(
+      context,
+      canvas.width,
+      canvas.height
+    );
+
+    const overlay = $('cameraOverlay');
+
+    if (overlay) {
+      overlay.width = canvas.width;
+      overlay.height = canvas.height;
+      overlay.hidden = false;
+
+      const overlayContext = overlay.getContext('2d');
+      overlayContext.drawImage(canvas, 0, 0);
+
+      candles.forEach(candle => {
+        overlayContext.strokeStyle =
+          candle.direction === 'UP' ? '#23c483' : '#ff647c';
+
+        overlayContext.lineWidth = 2;
+
+        overlayContext.strokeRect(
+          candle.x - candle.width / 2,
+          candle.y,
+          candle.width,
+          candle.height
+        );
+      });
     }
+
+    if (result.signal === 'BRAK ANALIZY') {
+      cameraSignalHistory = [];
+    } else {
+      cameraSignalHistory.push(result.signal);
+      cameraSignalHistory = cameraSignalHistory.slice(-3);
+
+      const up = cameraSignalHistory.filter(s => s === 'W GÓRĘ').length;
+      const down = cameraSignalHistory.filter(s => s === 'W DÓŁ').length;
+
+      if (up >= 2) {
+        result.signal = 'W GÓRĘ';
+        result.reason = 'Co najmniej 2 z 3 ostatnich odczytów wskazują wzrost.';
+      } else if (down >= 2) {
+        result.signal = 'W DÓŁ';
+        result.reason = 'Co najmniej 2 z 3 ostatnich odczytów wskazują spadek.';
+      } else {
+        result.signal = 'CZEKAJ';
+        result.reason = 'Sygnał nie jest jeszcze wystarczająco stabilny. Oczekiwanie na kolejne odczyty.';
+      }
+    }
+
+    imageStatus(
+      result.signal,
+      `APARAT NA ŻYWO: ${result.reason}`,
+      result.details
+    );
+
+    if ($('cameraStatus')) {
+      $('cameraStatus').textContent =
+        `Ostatnia ocena: ${new Date().toLocaleTimeString()}. Wynik jest eksperymentalny.`;
+    }
+
+  } catch (error) {
+    if ($('cameraStatus')) {
+      $('cameraStatus').textContent =
+        `Błąd odczytu obrazu: ${error.message}`;
+    }
+  } finally {
+    cameraBusy = false;
   }
+}
 
   function bindEvents() {
     $('scan')?.addEventListener('click', scan);
